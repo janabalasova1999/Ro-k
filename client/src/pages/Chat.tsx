@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { useChat } from "@/hooks/use-chat";
+import { ChatBubble } from "@/components/ChatBubble";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Send, LogOut, ChevronLeft } from "lucide-react";
+import { useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
+
+import ninnaPhoto from "@assets/IMG_4700_1768775323977.jpeg";
+
+export default function Chat() {
+  const [user, setUser] = useState<any>(null);
+  const [, setLocation] = useLocation();
+  const { messages, sendMessage, isTyping, initConversation, activeConversationId } = useChat({ userId: user?.id });
+  const [inputValue, setInputValue] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const savedUser = localStorage.getItem("ninna_user");
+    if (!savedUser) {
+      setLocation("/");
+    } else {
+      setUser(JSON.parse(savedUser));
+    }
+  }, [setLocation]);
+
+  useEffect(() => {
+    if (user?.id && !activeConversationId) {
+      initConversation();
+    }
+  }, [user, initConversation, activeConversationId]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isTyping]);
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputValue.trim()) return;
+    sendMessage(inputValue);
+    setInputValue("");
+    // Optimistic update for local message count if we want, but backend handles it
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("ninna_user");
+    setLocation("/");
+  };
+
+  if (!user) return null;
+
+  return (
+    <div className="flex flex-col h-screen bg-neutral-950 relative max-w-md mx-auto shadow-2xl overflow-hidden">
+      <header className="flex items-center justify-between px-4 py-4 z-20 bg-black/60 backdrop-blur-xl border-b border-white/5 sticky top-0">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" className="text-neutral-400 -ml-2" onClick={handleLogout}>
+            <ChevronLeft className="w-6 h-6" />
+          </Button>
+          <div className="relative">
+            <div className="w-10 h-10 rounded-full border-2 border-pink-500/50 p-0.5">
+               <img 
+                 src={ninnaPhoto} 
+                 alt="Ninna Ray" 
+                 className="w-full h-full rounded-full object-cover"
+               />
+            </div>
+            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-black animate-pulse" />
+          </div>
+          <div>
+            <h2 className="font-bold text-white leading-none">Ninna_Ray🍒</h2>
+            <span className="text-[10px] text-pink-500 font-bold uppercase tracking-wider">Online</span>
+          </div>
+        </div>
+        <Button variant="ghost" size="icon" className="text-neutral-400 hover:text-white" onClick={handleLogout}>
+          <LogOut className="w-5 h-5" />
+        </Button>
+      </header>
+
+      <main className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+        <div className="text-center pb-4">
+          <span className="px-3 py-1 rounded-full bg-white/5 text-[10px] text-neutral-500 font-bold uppercase tracking-widest border border-white/5">
+            End-to-end encrypted
+          </span>
+        </div>
+        
+        <AnimatePresence initial={false}>
+          {messages.map((msg) => (
+            <ChatBubble 
+              key={msg.id} 
+              role={msg.role} 
+              content={msg.content} 
+              isTyping={msg.isTyping} 
+              isSeen={msg.isSeen}
+            />
+          ))}
+        </AnimatePresence>
+
+        {isTyping && !messages.find(m => m.isTyping) && (
+          <ChatBubble role="assistant" content="" isTyping={true} />
+        )}
+        
+        <div ref={scrollRef} className="h-4" />
+      </main>
+
+      <footer className="p-4 bg-black/60 backdrop-blur-xl border-t border-white/5 z-20">
+        <form onSubmit={handleSend} className="flex items-center gap-2">
+           <div className="flex-1 relative">
+             <Input
+               value={inputValue}
+               onChange={(e) => setInputValue(e.target.value)}
+               placeholder="Write something sexy..."
+               className="h-12 rounded-2xl bg-white/5 border-white/10 text-white focus:border-pink-500/50 focus:ring-pink-500/20 px-4 transition-all"
+             />
+             <Button 
+               type="submit" 
+               size="icon"
+               disabled={!inputValue.trim()}
+               className="absolute right-1 top-1 h-10 w-10 rounded-xl bg-pink-600 text-white hover:bg-pink-500 disabled:opacity-30 transition-all shadow-lg shadow-pink-600/20"
+             >
+               <Send className="w-4 h-4" />
+             </Button>
+           </div>
+        </form>
+        <p className="text-[10px] text-neutral-600 text-center mt-3 uppercase tracking-widest font-bold">
+          Message count tracked for loyalty rewards
+        </p>
+      </footer>
+    </div>
+  );
+}
